@@ -1,0 +1,646 @@
+{
+  "name": "filebay",
+  "displayName": "Filebay — Browse Disk, Zip Archives & Preview CSV, Excel, PDF",
+  "description": "Browse your whole disk from the sidebar, open zip, jar, apk and tar.gz files like folders, read files inside archives in the normal editor, and preview CSV, Excel and PDF without leaving VS Code.",
+  "version": "0.1.0",
+  "publisher": "heyliam",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#14181f",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heyliamme/filebay"
+  },
+  "bugs": {
+    "url": "https://github.com/heyliamme/filebay/issues"
+  },
+  "homepage": "https://github.com/heyliamme/filebay#readme",
+  "qna": "https://github.com/heyliamme/filebay/issues",
+  "pricing": "Free",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "file browser",
+    "file explorer",
+    "file manager",
+    "zip",
+    "zip viewer",
+    "archive",
+    "tar",
+    "tar.gz",
+    "jar",
+    "apk",
+    "extract",
+    "csv",
+    "csv viewer",
+    "excel",
+    "xlsx",
+    "pdf",
+    "pdf viewer",
+    "preview",
+    "hex"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onFileSystem:archive",
+    "onView:filebay.files",
+    "onCustomEditor:filebay.archive",
+    "onCustomEditor:filebay.csv",
+    "onCustomEditor:filebay.xlsx",
+    "onCustomEditor:filebay.pdf",
+    "onLanguage:csv",
+    "onLanguage:tsv"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "The Files view shows only the workspace folders in a virtual workspace; archives and previews work on any file VS Code can read."
+    }
+  },
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "filebay.files",
+          "name": "Files",
+          "icon": "media/view.svg",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "filebay.files",
+        "contents": "Nothing to show: every root group is turned off.\n[Choose Root Groups](command:workbench.action.openSettings?%22filebay.files.roots%22)"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "filebay.archive",
+        "displayName": "Filebay Archive",
+        "selector": [
+          {
+            "filenamePattern": "*.zip"
+          },
+          {
+            "filenamePattern": "*.jar"
+          },
+          {
+            "filenamePattern": "*.war"
+          },
+          {
+            "filenamePattern": "*.ear"
+          },
+          {
+            "filenamePattern": "*.apk"
+          },
+          {
+            "filenamePattern": "*.aab"
+          },
+          {
+            "filenamePattern": "*.ipa"
+          },
+          {
+            "filenamePattern": "*.vsix"
+          },
+          {
+            "filenamePattern": "*.xpi"
+          },
+          {
+            "filenamePattern": "*.epub"
+          },
+          {
+            "filenamePattern": "*.nupkg"
+          },
+          {
+            "filenamePattern": "*.whl"
+          },
+          {
+            "filenamePattern": "*.tar"
+          },
+          {
+            "filenamePattern": "*.tgz"
+          },
+          {
+            "filenamePattern": "*.gz"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "filebay.csv",
+        "displayName": "Filebay Table",
+        "selector": [
+          {
+            "filenamePattern": "*.csv"
+          },
+          {
+            "filenamePattern": "*.tsv"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "filebay.xlsx",
+        "displayName": "Filebay Spreadsheet",
+        "selector": [
+          {
+            "filenamePattern": "*.xlsx"
+          },
+          {
+            "filenamePattern": "*.xlsm"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "filebay.pdf",
+        "displayName": "Filebay PDF",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "filebay.refresh",
+        "title": "Refresh",
+        "category": "Filebay",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "filebay.toggleHidden",
+        "title": "Toggle Hidden Files",
+        "category": "Filebay",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "filebay.goToFolder",
+        "title": "Go to Folder…",
+        "category": "Filebay",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "filebay.collapseAll",
+        "title": "Collapse All",
+        "category": "Filebay",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "filebay.pin",
+        "title": "Pin Folder",
+        "category": "Filebay",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "filebay.unpin",
+        "title": "Unpin Folder",
+        "category": "Filebay",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "filebay.open",
+        "title": "Open",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.openToSide",
+        "title": "Open to the Side",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.revealInOS",
+        "title": "Reveal in File Manager",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.revealInFiles",
+        "title": "Reveal in Files View",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.openInTerminal",
+        "title": "Open in Integrated Terminal",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.copyPath",
+        "title": "Copy Path",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.addToWorkspace",
+        "title": "Add Folder to Workspace",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.openInNewWindow",
+        "title": "Open Folder in New Window",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.newFile",
+        "title": "New File…",
+        "category": "Filebay",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "filebay.newFolder",
+        "title": "New Folder…",
+        "category": "Filebay",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "filebay.rename",
+        "title": "Rename…",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.delete",
+        "title": "Delete",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.selectForCompare",
+        "title": "Select for Compare",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.compareWithSelected",
+        "title": "Compare with Selected",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.extractHere",
+        "title": "Extract Here",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.extractTo",
+        "title": "Extract To…",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.openArchiveAsFolder",
+        "title": "Open Archive as Workspace Folder",
+        "category": "Filebay"
+      },
+      {
+        "command": "filebay.openAsTable",
+        "title": "Open as Table",
+        "category": "Filebay",
+        "icon": "$(table)"
+      },
+      {
+        "command": "filebay.peekHex",
+        "title": "Peek as Hex",
+        "category": "Filebay"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "filebay.rename",
+        "key": "f2",
+        "when": "focusedView == filebay.files && viewItem =~ /^disk-/"
+      },
+      {
+        "command": "filebay.delete",
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == filebay.files && viewItem =~ /^disk-(file|dir|archive)/"
+      },
+      {
+        "command": "filebay.openToSide",
+        "key": "ctrl+enter",
+        "mac": "cmd+enter",
+        "when": "focusedView == filebay.files"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "filebay.goToFolder",
+          "when": "view == filebay.files",
+          "group": "navigation@1"
+        },
+        {
+          "command": "filebay.toggleHidden",
+          "when": "view == filebay.files",
+          "group": "navigation@2"
+        },
+        {
+          "command": "filebay.refresh",
+          "when": "view == filebay.files",
+          "group": "navigation@3"
+        },
+        {
+          "command": "filebay.collapseAll",
+          "when": "view == filebay.files",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "filebay.newFile",
+          "when": "view == filebay.files && viewItem =~ /^disk-(dir|root)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "filebay.unpin",
+          "when": "view == filebay.files && viewItem == disk-root-pinned",
+          "group": "inline@2"
+        },
+        {
+          "command": "filebay.openToSide",
+          "when": "view == filebay.files && viewItem =~ /file|archive|entry-file/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "filebay.revealInOS",
+          "when": "view == filebay.files && viewItem =~ /^disk-/ && !remoteName",
+          "group": "1_open@2"
+        },
+        {
+          "command": "filebay.openInTerminal",
+          "when": "view == filebay.files && viewItem =~ /^disk-(dir|root)/",
+          "group": "1_open@3"
+        },
+        {
+          "command": "filebay.addToWorkspace",
+          "when": "view == filebay.files && viewItem =~ /^disk-(dir|root)/",
+          "group": "2_workspace@1"
+        },
+        {
+          "command": "filebay.openInNewWindow",
+          "when": "view == filebay.files && viewItem =~ /^disk-(dir|root)/",
+          "group": "2_workspace@2"
+        },
+        {
+          "command": "filebay.openArchiveAsFolder",
+          "when": "view == filebay.files && viewItem == disk-archive",
+          "group": "2_workspace@3"
+        },
+        {
+          "command": "filebay.pin",
+          "when": "view == filebay.files && viewItem == disk-dir",
+          "group": "2_workspace@4"
+        },
+        {
+          "command": "filebay.unpin",
+          "when": "view == filebay.files && viewItem == disk-root-pinned",
+          "group": "2_workspace@4"
+        },
+        {
+          "command": "filebay.extractHere",
+          "when": "view == filebay.files && viewItem == disk-archive",
+          "group": "3_extract@1"
+        },
+        {
+          "command": "filebay.extractTo",
+          "when": "view == filebay.files && viewItem =~ /archive|entry-/",
+          "group": "3_extract@2"
+        },
+        {
+          "command": "filebay.selectForCompare",
+          "when": "view == filebay.files && viewItem =~ /file|entry-file/",
+          "group": "4_compare@1"
+        },
+        {
+          "command": "filebay.compareWithSelected",
+          "when": "view == filebay.files && viewItem =~ /file|entry-file/ && filebay.hasCompareSelection",
+          "group": "4_compare@2"
+        },
+        {
+          "command": "filebay.copyPath",
+          "when": "view == filebay.files",
+          "group": "6_copy@1"
+        },
+        {
+          "command": "filebay.newFile",
+          "when": "view == filebay.files && viewItem =~ /^disk-(dir|root)/",
+          "group": "7_modify@1"
+        },
+        {
+          "command": "filebay.newFolder",
+          "when": "view == filebay.files && viewItem =~ /^disk-(dir|root)/",
+          "group": "7_modify@2"
+        },
+        {
+          "command": "filebay.rename",
+          "when": "view == filebay.files && viewItem =~ /^disk-(file|dir|archive)/",
+          "group": "7_modify@3"
+        },
+        {
+          "command": "filebay.delete",
+          "when": "view == filebay.files && viewItem =~ /^disk-(file|dir|archive)/",
+          "group": "7_modify@4"
+        },
+        {
+          "command": "filebay.openAsTable",
+          "when": "view == filebay.files && viewItem =~ /file-table/",
+          "group": "1_open@4"
+        },
+        {
+          "command": "filebay.peekHex",
+          "when": "view == filebay.files && viewItem =~ /file|archive/",
+          "group": "5_peek@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "filebay.extractHere",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(zip|jar|war|ear|apk|aab|ipa|vsix|xpi|epub|nupkg|whl|tar|tgz|gz)$/",
+          "group": "7_modification@80"
+        },
+        {
+          "command": "filebay.extractTo",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(zip|jar|war|ear|apk|aab|ipa|vsix|xpi|epub|nupkg|whl|tar|tgz|gz)$/",
+          "group": "7_modification@81"
+        },
+        {
+          "command": "filebay.openArchiveAsFolder",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(zip|jar|war|ear|apk|aab|ipa|vsix|xpi|epub|nupkg|whl|tar|tgz|gz)$/",
+          "group": "2_workspace@80"
+        },
+        {
+          "command": "filebay.revealInFiles",
+          "when": "resourceScheme == file || resourceScheme == archive",
+          "group": "navigation@90"
+        },
+        {
+          "command": "filebay.openAsTable",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(csv|tsv)$/",
+          "group": "navigation@91"
+        },
+        {
+          "command": "filebay.peekHex",
+          "when": "!explorerResourceIsFolder",
+          "group": "navigation@92"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "filebay.openAsTable",
+          "when": "resourceExtname =~ /^\\.(csv|tsv)$/ && activeEditor == workbench.editors.files.textFileEditor",
+          "group": "navigation@-8"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "filebay.openAsTable",
+          "when": "resourceExtname =~ /^\\.(csv|tsv)$/"
+        },
+        {
+          "command": "filebay.open",
+          "when": "false"
+        },
+        {
+          "command": "filebay.openToSide",
+          "when": "false"
+        },
+        {
+          "command": "filebay.revealInOS",
+          "when": "false"
+        },
+        {
+          "command": "filebay.openInTerminal",
+          "when": "false"
+        },
+        {
+          "command": "filebay.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "filebay.addToWorkspace",
+          "when": "false"
+        },
+        {
+          "command": "filebay.openInNewWindow",
+          "when": "false"
+        },
+        {
+          "command": "filebay.newFile",
+          "when": "false"
+        },
+        {
+          "command": "filebay.newFolder",
+          "when": "false"
+        },
+        {
+          "command": "filebay.rename",
+          "when": "false"
+        },
+        {
+          "command": "filebay.delete",
+          "when": "false"
+        },
+        {
+          "command": "filebay.selectForCompare",
+          "when": "false"
+        },
+        {
+          "command": "filebay.compareWithSelected",
+          "when": "false"
+        },
+        {
+          "command": "filebay.unpin",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Filebay",
+      "properties": {
+        "filebay.files.roots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "home",
+              "drives",
+              "workspace",
+              "pinned",
+              "recent"
+            ]
+          },
+          "default": [
+            "pinned",
+            "home",
+            "workspace",
+            "drives",
+            "recent"
+          ],
+          "uniqueItems": true,
+          "markdownDescription": "Which groups the Files view starts from, in order: `pinned` folders, your `home` folder, the `workspace` folders, the `drives` (`/` on Linux and macOS, every drive letter on Windows) and `recent` archives."
+        },
+        "filebay.files.showHidden": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show dotfiles (and, on Windows, hidden system files) in the Files view."
+        },
+        "filebay.archive.cacheMB": {
+          "type": "number",
+          "default": 64,
+          "minimum": 0,
+          "markdownDescription": "A `.tar.gz` up to this many megabytes once decompressed is kept in memory after its first read, so opening further files in it is instant. Larger ones are decompressed again for each file."
+        },
+        "filebay.archive.maxEntryMB": {
+          "type": "number",
+          "default": 256,
+          "minimum": 1,
+          "markdownDescription": "Files inside an archive larger than this many megabytes don't open in an editor; extract them instead."
+        },
+        "filebay.preview.maxMB": {
+          "type": "number",
+          "default": 200,
+          "minimum": 1,
+          "markdownDescription": "Tables and PDFs larger than this many megabytes ask before loading."
+        },
+        "filebay.csv.openAsTableByDefault": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Open `.csv` and `.tsv` files as a table instead of text. Turning this on adds `*.csv` and `*.tsv` to your user `#workbench.editorAssociations#`; turning it off removes them. Either way, **Reopen Editor With…** switches a single file."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "fixtures": "node scripts/fixtures.mjs",
+    "test": "node scripts/build.mjs && node --test --test-concurrency=1 test/*.test.mjs",
+    "package": "node scripts/build.mjs --prod && vsce package --no-dependencies",
+    "test:e2e": "npm run package && node test/e2e/run.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.6",
+    "@types/vscode": "^1.90.0",
+    "@vscode/codicons": "^0.0.36",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "ovsx": "^1.4.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}
