@@ -80,12 +80,31 @@ with open(os.path.join(out, 'renamed-on-disk.gz'), 'wb') as f:
     with gzip.GzipFile(filename='notes.txt', mode='wb', fileobj=f, mtime=1715941800) as g: g.write(b'plain gzip\n' * 10)
 open(os.path.join(out, 'noname.log.gz'), 'wb').write(gzip.compress(b'nameless\n', mtime=0))
 open(os.path.join(out, 'truncated.zip'), 'wb').write(open(os.path.join(out, 'basic.zip'), 'rb').read()[:300])
+import datetime
+try:
+    import openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'People'
+    ws.append(['Name', 'Born', 'Score', 'Active'])
+    ws.append(['Ana', datetime.date(1990, 3, 1), 9.5, True])
+    ws.append(['Bé & <Co>', datetime.datetime(2024, 5, 17, 10, 30), 7, False])
+    ws['A5'] = 'after a gap'; ws['C5'] = 3
+    ws2 = wb.create_sheet('Second'); ws2['B2'] = 'only B2'
+    ws3 = wb.create_sheet('Hidden'); ws3['A1'] = 'secret'; ws3.sheet_state = 'hidden'
+    wb.save(os.path.join(out, 'book.xlsx'))
+    wb = openpyxl.Workbook(); wb.epoch = openpyxl.utils.datetime.CALENDAR_MAC_1904; wb.active['A1'] = datetime.date(2000, 1, 1)
+    wb.save(os.path.join(out, 'book1904.xlsx'))
+except ImportError:
+    print('openpyxl not installed: skipping the xlsx fixtures')
+open(os.path.join(out, 'people.csv'), 'wb').write(b'\xef\xbb\xbfid,name,note\r\n1,Ana,"multi\r\nline"\r\n2,"Bo, Jr",plain\r\n')
+open(os.path.join(out, 'semi.csv'), 'wb').write('city;price\nHà Nội;1,5\nHuế;2,25\n'.encode('utf-8'))
+open(os.path.join(out, 'utf16.tsv'), 'wb').write('\ufeffname\tcity\nAna\tHu\u1ebf\n'.encode('utf-16-le'))
+open(os.path.join(out, 'latin1.csv'), 'wb').write('name,city\nJosé,Málaga\n'.encode('cp1252'))
 import bz2; open(os.path.join(out, 'data.tar.bz2'), 'wb').write(bz2.compress(b'x' * 100))
 `;
 const tmp = mkdtempSync(path.join(tmpdir(), 'filebay-fx-'));
 try {
   writeFileSync(path.join(tmp, 'make.py'), py);
-  execFileSync('python3', ['-I', path.join(tmp, 'make.py'), out], { stdio: 'inherit' });
+  execFileSync('python3', ['-P', path.join(tmp, 'make.py'), out], { stdio: 'inherit' });
   // Encrypted (ZipCrypto) needs the zip tool.
   writeFileSync(path.join(tmp, 'secret.txt'), 'secret\n');
   rmSync(path.join(out, 'encrypted.zip'), { force: true });
