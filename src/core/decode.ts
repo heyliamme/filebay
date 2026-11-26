@@ -48,7 +48,7 @@ export function decodeText(buf: Uint8Array, encoding?: string): { text: string; 
   const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
   if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return { text: b.toString('utf8', 3) };
   if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe) return { text: b.toString('utf16le', 2) };
-  if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) return { text: Buffer.from(b.subarray(2)).swap16().toString('utf16le') };
+  if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) return { text: new TextDecoder('utf-16be').decode(b.subarray(2)) };
   const label = encodingLabel(encoding);
   if (label) return { text: new TextDecoder(label).decode(b) };
   if (label === null) return { text: b.toString('utf8'), warning: `The encoding ${encoding} (files.encoding) can't be read here; the file was read as UTF-8.` };

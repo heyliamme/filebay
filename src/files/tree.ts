@@ -15,6 +15,8 @@ export interface FileNode {
   rootKind?: RootKind;
   message?: string;
   parent?: FileNode;
+  /** Listed under Recent Archives: removing it from the list must not touch the file. */
+  recent?: boolean;
 }
 
 const TABLE_EXT = /\.(csv|tsv)$/i;
@@ -66,6 +68,11 @@ export class FilesTree implements vscode.TreeDataProvider<FileNode>, vscode.Disp
     return this.ctx.globalState.get<string[]>(RECENT, []);
   }
 
+  async removeRecent(outer: vscode.Uri): Promise<void> {
+    await this.ctx.globalState.update(RECENT, this.recent.filter((u) => u !== outer.toString()));
+    this.refresh();
+  }
+
   async addRecent(outer: vscode.Uri): Promise<void> {
     if (outer.scheme === ARCHIVE_SCHEME) return;
     const id = outer.toString();
@@ -104,7 +111,7 @@ export class FilesTree implements vscode.TreeDataProvider<FileNode>, vscode.Disp
         case 'recent':
           return this.recent.map((u) => {
             const uri = vscode.Uri.parse(u);
-            return { kind: 'archive', uri, root: `recent:${u}`, label: uriBaseName(uri), parent: node } as FileNode;
+            return { kind: 'archive', uri, root: `recent:${u}`, label: uriBaseName(uri), parent: node, recent: true } as FileNode;
           });
         case 'archive':
         case 'entry-archive':
@@ -176,7 +183,8 @@ export class FilesTree implements vscode.TreeDataProvider<FileNode>, vscode.Disp
     if (node.kind === 'archive' || node.kind === 'entry-archive') item.iconPath = new vscode.ThemeIcon('file-zip');
     const table = TABLE_EXT.test(node.label) ? '-table' : '';
     const disk = node.uri.scheme !== ARCHIVE_SCHEME;
-    item.contextValue = disk ? `disk-${node.kind}${node.kind === 'file' ? table : ''}` : `${node.kind}${node.kind === 'entry-file' ? table : ''}`;
+    item.contextValue = node.recent ? 'recent-archive' : disk ? `disk-${node.kind}${node.kind === 'file' ? table : ''}` : `${node.kind}${node.kind === 'entry-file' ? table : ''}`;
+    if (node.recent) item.description = describeUri(vscode.Uri.joinPath(node.uri, '..'));
     if (node.message) item.description = node.message;
     if (node.kind === 'file' || node.kind === 'entry-file') item.command = { command: 'filebay.open', title: 'Open', arguments: [node] };
     return item;

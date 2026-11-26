@@ -40,72 +40,84 @@ export async function extractTo(archives: ArchiveService, src: ExtractSource): P
   return run(archives, src, picked[0], true);
 }
 
-async function run(archives: ArchiveService, src: ExtractSource, target: vscode.Uri, mayExist: boolean): Promise<vscode.Uri | undefined> {
-  const archive = await archives.get(src.outer);
-  const entry = src.inner ? archive.index.get(src.inner) : undefined;
-  let entries: ArchiveEntry[];
-  let strip = '';
-  if (entry && !entry.isDir) {
-    entries = [entry];
-    strip = src.inner.includes('/') ? src.inner.slice(0, src.inner.lastIndexOf('/')) : '';
-  } else {
-    entries = [...archive.index.entries.values()];
-    // A folder lands as itself: extracting `src/app` gives `<target>/app/…`.
-    strip = src.inner.includes('/') ? src.inner.slice(0, src.inner.lastIndexOf('/')) : '';
-    if (src.inner) entries = entries.filter((e) => e.path === src.inner || e.path.startsWith(src.inner + '/'));
-  }
-  const plan = planExtract(entries, target.path, '/', strip);
-  if (!plan.writes.length && !plan.dirs.length) {
-    void vscode.window.showWarningMessage(plan.rejected.length ? `Nothing safe to extract: ${plan.rejected.length} entries point outside the folder or are links.` : 'Nothing to extract.');
-    return undefined;
-  }
+class Cancelled extends Error {}
 
-  let overwrite: boolean | undefined = mayExist ? undefined : true;
-  let written = 0;
-  let skipped = 0;
-  const done = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: `Extracting ${uriBaseName(src.outer)}`, cancellable: true },
-    async (progress, token) => {
-      await vscode.workspace.fs.createDirectory(target);
-      for (const rel of plan.dirRels) await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(target, ...rel));
-      const step = 100 / plan.writes.length;
-      for (const w of plan.writes) {
-        if (token.isCancellationRequested) return false;
-        const dest = vscode.Uri.joinPath(target, ...w.rel);
-        if (overwrite !== true && (await exists(dest))) {
-          if (overwrite === undefined) {
-            const choice = await vscode.window.showWarningMessage(`Some files already exist in ${uriBaseName(target)}.`, { modal: true }, 'Overwrite', 'Skip Existing');
+async function run(archives: ArchiveService, src: ExtractSource, target: vscode.Uri, mayExist: boolean): Promise<vscode.Uri | undefined> {
+  // `use` keeps the archive's file open for the whole extraction, even if the cache drops it.
+  return archives.use(src.outer, async (archive) => {
+    const entry = src.inner ? archive.index.get(src.inner) : undefined;
+    // A folder or file lands as itself: extracting `src/app` gives `<target>/app/…`.
+    const strip = src.inner.includes('/') ? src.inner.slice(0, src.inner.lastIndexOf('/')) : '';
+    let entries: ArchiveEntry[];
+    if (entry && !entry.isDir) entries = [entry];
+    else {
+      entries = [...archive.index.entries.values()];
+      if (src.inner) entries = entries.filter((e) => e.path === src.inner || e.path.startsWith(src.inner + '/'));
+    }
+    const plan = planExtract(entries, target.path, '/', strip);
+    if (!plan.writes.length && !plan.dirs.length) {
+      void vscode.window.showWarningMessage(plan.rejected.length ? `Nothing safe to extract: ${plan.rejected.length} entries point outside the folder or are links.` : 'Nothing to extract.');
+      return undefined;
+    }
+
+    const failures: string[] = [];
+    let written = 0;
+    let skipped = 0;
+    const done = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `Extracting ${uriBaseName(src.outer)}`, cancellable: true },
+      async (progress, token) => {
+        await vscode.workspace.fs.createDirectory(target);
+        for (const rel of plan.dirRels) await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(target, ...rel));
+        const todo = new Map<string, vscode.Uri>();
+        for (const w of plan.writes) {
+          if (w.entry.encrypted) failures.push(`${w.entry.path}: encrypted`);
+          else todo.set(w.entry.path, vscode.Uri.joinPath(target, ...w.rel));
+        }
+        // Ask once, before writing anything, if files would be replaced.
+        if (mayExist) {
+          const clashes: string[] = [];
+          for (const [p, dest] of todo) if (await exists(dest)) clashes.push(p);
+          if (clashes.length) {
+            const choice = await vscode.window.showWarningMessage(
+              `${clashes.length} file${clashes.length === 1 ? '' : 's'} already exist in ${uriBaseName(target)}.`,
+              { modal: true },
+              'Overwrite',
+              'Skip Existing',
+            );
             if (!choice) return false;
-            overwrite = choice === 'Overwrite';
-          }
-          if (!overwrite) {
-            skipped++;
-            progress.report({ increment: step });
-            continue;
+            if (choice === 'Skip Existing') for (const p of clashes) todo.delete(p), skipped++;
           }
         }
-        if (w.entry.encrypted || w.entry.isLink) {
-          skipped++;
-          continue;
-        }
+        const step = 100 / Math.max(1, todo.size);
         try {
-          await vscode.workspace.fs.writeFile(dest, await archive.read(w.entry.path));
-          written++;
+          await archive.readEach([...todo.keys()], async (path, data) => {
+            if (token.isCancellationRequested) throw new Cancelled();
+            const dest = todo.get(path)!;
+            try {
+              await vscode.workspace.fs.writeFile(dest, data);
+              written++;
+            } catch (err) {
+              failures.push(`${path}: ${(err as Error).message}`);
+            }
+            progress.report({ increment: step, message: path });
+          });
         } catch (err) {
-          skipped++;
-          console.error(`filebay: couldn't extract ${w.entry.path}`, err);
+          if (err instanceof Cancelled) return false;
+          failures.push((err as Error).message);
         }
-        progress.report({ increment: step, message: w.rel.join('/') });
-      }
-      return true;
-    },
-  );
-  const notes = [`${written} file${written === 1 ? '' : 's'} extracted`];
-  if (skipped) notes.push(`${skipped} skipped`);
-  if (plan.rejected.length) notes.push(`${plan.rejected.length} refused (outside the folder or links)`);
-  if (!done) notes.unshift('Stopped');
-  void vscode.window.showInformationMessage(`${notes.join(', ')}.`, 'Reveal in Files View').then((action) => {
-    if (action) void vscode.commands.executeCommand('filebay.revealInFiles', target);
+        return true;
+      },
+    );
+    const notes = [`${written} file${written === 1 ? '' : 's'} extracted`];
+    if (skipped) notes.push(`${skipped} skipped`);
+    if (plan.rejected.length) notes.push(`${plan.rejected.length} refused (outside the folder or links)`);
+    if (failures.length) notes.push(`${failures.length} failed`);
+    if (!done) notes.unshift('Stopped');
+    const message = `${notes.join(', ')}.${failures.length ? ` First problem: ${failures[0]}` : ''}`;
+    const show = failures.length ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
+    void show(message, 'Reveal in Files View').then((action) => {
+      if (action) void vscode.commands.executeCommand('filebay.revealInFiles', target);
+    });
+    return target;
   });
-  return target;
 }

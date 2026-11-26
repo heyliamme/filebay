@@ -58,7 +58,8 @@ async function syncTableAssociation(): Promise<void> {
   const current = { ...(wb.inspect<Record<string, string>>('editorAssociations')?.globalValue ?? {}) };
   let changed = false;
   for (const g of TABLE_GLOBS) {
-    if (on && current[g] !== TableEditor.csvType) (current[g] = TableEditor.csvType), (changed = true);
+    // Never take over an association the user made to another editor.
+    if (on && current[g] === undefined) (current[g] = TableEditor.csvType), (changed = true);
     if (!on && current[g] === TableEditor.csvType) delete current[g], (changed = true);
   }
   if (changed) await wb.update('editorAssociations', current, vscode.ConfigurationTarget.Global);

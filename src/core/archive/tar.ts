@@ -4,6 +4,7 @@ import { ByteReader, chunks } from './stream';
 import { ArchiveEntry, ArchiveError, ArchiveIndex, Source, normalizeEntryPath } from './types';
 
 const gunzipAsync = promisify(gunzip);
+const MAX_META = 1024 * 1024;
 
 /** Sequential reads over either a plain source (random access) or a decompressed stream. */
 interface Walker {
@@ -115,8 +116,11 @@ function parsePax(data: Uint8Array): Record<string, string> {
   while (p < data.length) {
     let sp = p;
     while (sp < data.length && data[sp] !== 0x20) sp++;
-    const len = parseInt(latin1.decode(data.subarray(p, sp)), 10);
-    if (!len || p + len > data.length) break;
+    const digits = latin1.decode(data.subarray(p, sp));
+    // A record is "<decimal length> key=value\n"; anything else ends the header.
+    if (!/^\d{1,9}$/.test(digits)) break;
+    const len = Number(digits);
+    if (len <= sp - p || p + len > data.length) break;
     const rec = utf8.decode(data.subarray(sp + 1, p + len)).replace(/\n$/, '');
     const eq = rec.indexOf('=');
     if (eq > 0) out[rec.slice(0, eq)] = rec.slice(eq + 1);
@@ -156,6 +160,8 @@ export async function readTarIndex(src: Source, gz: boolean, cacheBytes = 0): Pr
       const padded = Math.ceil(size / 512) * 512;
 
       if (type === 'L' || type === 'x' || type === 'g') {
+        // Names and pax records are small; a huge one is a crafted file, not a real archive.
+        if (size > MAX_META) throw new ArchiveError('corrupt', `The tar archive has a ${size}-byte metadata header; it looks damaged.`);
         const data = await w.read(size);
         await w.skip(padded - size);
         if (type === 'L') longName = str(data, 0, data.length);
@@ -194,6 +200,31 @@ export async function readTarIndex(src: Source, gz: boolean, cacheBytes = 0): Pr
   // Every entry's data comes before the end-of-archive blocks, so what was read is enough.
   if (collect && !collect.overflow) scan.cached = concat(collect.parts);
   return scan;
+}
+
+/**
+ * Reads many files out of a tar in one pass, in archive order: what extraction uses, so a
+ * big .tar.gz is decompressed once rather than once per file.
+ */
+export async function streamTarEntries(src: Source, gz: boolean, entries: ArchiveEntry[], cached: Uint8Array | undefined, each: (e: ArchiveEntry, data: Uint8Array) => Promise<void>): Promise<void> {
+  const files = entries.filter((e) => !e.isDir && !e.isLink).sort((a, b) => a.offset - b.offset);
+  if (cached || !gz) {
+    for (const e of files) await each(e, await readTarEntry(src, gz, e, cached));
+    return;
+  }
+  const w = gzWalker(src);
+  try {
+    for (const e of files) {
+      const gap = e.offset - w.pos;
+      if (gap < 0) continue; // duplicate offsets: already read
+      if ((await w.skip(gap)) < gap) throw new ArchiveError('corrupt', `The archive ends before ${e.path}.`);
+      const data = await w.read(e.size);
+      if (data.length < e.size) throw new ArchiveError('corrupt', `The archive ends in the middle of ${e.path}.`);
+      await each(e, data);
+    }
+  } finally {
+    w.stop();
+  }
 }
 
 /** Reads one file out of a tar. For a gzip-compressed tar without a cached copy, this decompresses up to the file. */

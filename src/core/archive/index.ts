@@ -1,11 +1,11 @@
 import { gunzip } from 'node:zlib';
-import { readGzEntry, readGzIndex, readTarEntry, readTarIndex } from './tar';
+import { readGzEntry, readGzIndex, readTarEntry, readTarIndex, streamTarEntries } from './tar';
 import { ArchiveError, ArchiveIndex, ArchiveKind, Source } from './types';
 import { readZipEntry, readZipIndex } from './zip';
 
 export * from './types';
 export { readZipIndex, readZipEntry, zipMethodName } from './zip';
-export { readTarIndex, readTarEntry, readGzIndex, readGzEntry, concat } from './tar';
+export { streamTarEntries, readTarIndex, readTarEntry, readGzIndex, readGzEntry, concat } from './tar';
 
 /** File-name endings that are archives we read. Lower-case, longest first. */
 export const ARCHIVE_EXTENSIONS = ['.tar.gz', '.zip', '.jar', '.war', '.ear', '.apk', '.aab', '.ipa', '.vsix', '.xpi', '.epub', '.nupkg', '.whl', '.tar', '.tgz', '.gz'];
@@ -39,6 +39,8 @@ export interface Archive {
   readonly kind: ArchiveKind;
   readonly index: ArchiveIndex;
   read(path: string): Promise<Uint8Array>;
+  /** Reads several files, calling `each` in archive order; one pass for a .tar.gz. */
+  readEach(paths: string[], each: (path: string, data: Uint8Array) => Promise<void>): Promise<void>;
 }
 
 export interface OpenOptions {
@@ -52,6 +54,11 @@ const gunzipHead = (head: Uint8Array) =>
   new Promise<Uint8Array>((resolve) =>
     gunzip(head, { finishFlush: 2 /* Z_SYNC_FLUSH: tolerate a truncated stream */ }, (err, out) => resolve(err ? new Uint8Array() : new Uint8Array(out))),
   );
+
+/** `readEach` for formats with random access: one read per file, in the order given. */
+const one = (read: (p: string) => Promise<Uint8Array>) => async (paths: string[], each: (path: string, data: Uint8Array) => Promise<void>) => {
+  for (const p of paths) await each(p, await read(p));
+};
 
 /** Opens an archive of any supported kind, reading only what's needed to list it. */
 export async function openArchive(src: Source, name: string, opts: OpenOptions = {}): Promise<Archive> {
@@ -73,7 +80,8 @@ export async function openArchive(src: Source, name: string, opts: OpenOptions =
     // Self-extracting archives and zips glued to other data start with something else.
     try {
       const index = await readZipIndex(src);
-      return { kind: 'zip', index, read: async (p) => readZipEntry(src, find(index, p), max) };
+      const read = async (p: string) => readZipEntry(src, find(index, p), max);
+      return { kind: 'zip', index, read, readEach: one(async (p: string) => readZipEntry(src, find(index, p))) };
     } catch {
       throw new ArchiveError('unsupported', `${name} isn't an archive Filebay recognises.`);
     }
@@ -81,17 +89,25 @@ export async function openArchive(src: Source, name: string, opts: OpenOptions =
   switch (kind) {
     case 'zip': {
       const index = await readZipIndex(src);
-      return { kind, index, read: async (p) => readZipEntry(src, find(index, p), max) };
+      const read = async (p: string) => readZipEntry(src, find(index, p), max);
+      // Extraction writes files to disk, so the editor's size limit doesn't apply to it.
+      return { kind, index, read, readEach: one(async (p: string) => readZipEntry(src, find(index, p))) };
     }
     case 'tar':
     case 'tgz': {
       const gz = kind === 'tgz';
       const scan = await readTarIndex(src, gz, gz ? opts.cacheBytes ?? 0 : 0);
-      return { kind, index: scan.index, read: async (p) => readTarEntry(src, gz, find(scan.index, p), scan.cached, max) };
+      return {
+        kind,
+        index: scan.index,
+        read: async (p) => readTarEntry(src, gz, find(scan.index, p), scan.cached, max),
+        readEach: (paths, each) => streamTarEntries(src, gz, paths.map((p) => find(scan.index, p)), scan.cached, (e, d) => each(e.path, d)),
+      };
     }
     case 'gz': {
       const index = await readGzIndex(src, name);
-      return { kind, index, read: async (p) => (find(index, p), readGzEntry(src, max)) };
+      const read = async (p: string) => (find(index, p), readGzEntry(src, max));
+      return { kind, index, read, readEach: one(async (p: string) => (find(index, p), readGzEntry(src))) };
     }
   }
 }

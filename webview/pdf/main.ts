@@ -26,6 +26,7 @@ let zoomLabel: HTMLSpanElement;
 let findInfo: HTMLSpanElement;
 let side: HTMLDivElement;
 let observer: IntersectionObserver | undefined;
+let resizer: ResizeObserver | undefined;
 let pageTexts: string[] | undefined;
 let matches: number[] = [];
 let matchAt = -1;
@@ -280,7 +281,10 @@ async function open(name: string, data: Uint8Array, worker: string, password?: s
     input.focus();
   };
   try {
+    const previous = pdf;
     pdf = await task.promise;
+    // A reload (the file changed on disk) replaces the document: free the old one.
+    void previous?.destroy();
   } catch (err) {
     showMessage(app, `Couldn't open ${name}`, (err as Error).message, [h('button', { onclick: () => send({ type: 'openExternal' }) }, 'Open in the default app')]);
     return;
@@ -309,7 +313,9 @@ async function open(name: string, data: Uint8Array, worker: string, password?: s
       pages[i].h = vp.height;
     }
   viewer.addEventListener('scroll', trackPage);
-  new ResizeObserver(() => typeof state.fit === 'string' && void relayout()).observe(viewer);
+  resizer?.disconnect();
+  resizer = new ResizeObserver(() => typeof state.fit === 'string' && void relayout());
+  resizer.observe(viewer);
   await relayout();
   goTo(Math.min(state.page, pdf.numPages));
   void buildOutline();

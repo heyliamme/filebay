@@ -49,7 +49,18 @@ export function registerFileCommands(ctx: vscode.ExtensionContext, tree: FilesTr
       }),
     );
 
+  /** For commands that change the disk: the argument, else the Files view's selection — never the active editor. */
+  const picked = (arg: Arg, all?: readonly (FileNode | vscode.Uri)[]): vscode.Uri[] => {
+    if (arg) return targetsOf(arg, all);
+    // From a key binding: only real files and folders on disk, never roots, archive entries or Recent items.
+    return (tree.view?.selection ?? []).filter((n) => !n.recent && ['dir', 'file', 'archive'].includes(n.kind) && n.uri.scheme !== ARCHIVE_SCHEME).map((n) => n.uri);
+  };
+
   reg('filebay.refresh', () => tree.refresh());
+  reg('filebay.removeRecent', async (arg) => {
+    const uri = targetOf(arg);
+    if (uri) await tree.removeRecent(uri);
+  });
   reg('filebay.collapseAll', () => vscode.commands.executeCommand('workbench.actions.treeView.filebay.files.collapseAll'));
   reg('filebay.toggleHidden', async () => {
     const c = vscode.workspace.getConfiguration('filebay');
@@ -119,7 +130,7 @@ export function registerFileCommands(ctx: vscode.ExtensionContext, tree: FilesTr
   };
 
   reg('filebay.newFile', async (arg) => {
-    const base = targetOf(arg);
+    const base = picked(arg)[0];
     if (!base || base.scheme === ARCHIVE_SCHEME) return;
     const dir = await folderOf(base);
     const name = await vscode.window.showInputBox({ prompt: `New file in ${describeUri(dir)}`, placeHolder: 'name.txt or folder/name.txt', validateInput: validName });
@@ -132,7 +143,7 @@ export function registerFileCommands(ctx: vscode.ExtensionContext, tree: FilesTr
   });
 
   reg('filebay.newFolder', async (arg) => {
-    const base = targetOf(arg);
+    const base = picked(arg)[0];
     if (!base || base.scheme === ARCHIVE_SCHEME) return;
     const dir = await folderOf(base);
     const name = await vscode.window.showInputBox({ prompt: `New folder in ${describeUri(dir)}`, validateInput: validName });
@@ -145,7 +156,8 @@ export function registerFileCommands(ctx: vscode.ExtensionContext, tree: FilesTr
   });
 
   reg('filebay.rename', async (arg) => {
-    const uri = targetOf(arg);
+    if (arg && !(arg instanceof vscode.Uri) && arg.recent) return;
+    const uri = picked(arg)[0];
     if (!uri || uri.scheme === ARCHIVE_SCHEME) return;
     const old = uriBaseName(uri);
     const dot = old.lastIndexOf('.');
@@ -162,7 +174,8 @@ export function registerFileCommands(ctx: vscode.ExtensionContext, tree: FilesTr
   });
 
   reg('filebay.delete', async (arg, all) => {
-    const uris = targetsOf(arg, all).filter((u) => u.scheme !== ARCHIVE_SCHEME);
+    if (arg && !(arg instanceof vscode.Uri) && arg.recent) return;
+    const uris = picked(arg, all).filter((u) => u.scheme !== ARCHIVE_SCHEME);
     if (!uris.length) return;
     const what = uris.length === 1 ? `“${uriBaseName(uris[0])}”` : `${uris.length} items`;
     const ok = await vscode.window.showWarningMessage(`Move ${what} to the trash?`, { modal: true, detail: uris.map((u) => describeUri(u)).join('\n') }, 'Move to Trash');

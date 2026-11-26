@@ -43,6 +43,7 @@ const settings = {
   'chat.commandCenter.enabled': false,
   'workbench.secondarySideBar.defaultVisibility': 'hidden',
   'chat.disableAIFeatures': true,
+  'window.dialogStyle': 'custom',
   'filebay.files.roots': ['pinned', 'workspace'],
 };
 
@@ -155,6 +156,17 @@ try {
   await check('a folder it cannot read shows a quiet "Permission denied"', async () => {
     await clickTreeRow('locked');
     await waitFor(async () => (await treeRows()).some((r) => /Permission denied/.test(r)), { what: 'permission denied row' });
+  });
+
+  await check('Delete in the Files view acts on the selected item, never the open editor', async () => {
+    await clickTreeRow('reports');
+    await sleep(300);
+    await vs.key('Delete');
+    const text = await waitFor(() => vs.eval(`document.querySelector('.monaco-dialog-box')?.textContent ?? ''`), { what: 'trash dialog' });
+    if (!/reports/.test(text) || /inner\.txt|readme/.test(text)) throw new Error(text.slice(0, 200));
+    await vs.key('Escape');
+    await sleep(300);
+    if (!existsSync(path.join(ws, 'reports'))) throw new Error('reports was deleted');
   });
 
   await check('Extract Here unpacks next to the archive', async () => {

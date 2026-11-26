@@ -312,25 +312,31 @@
         "command": "filebay.peekHex",
         "title": "Peek as Hex",
         "category": "Filebay"
+      },
+      {
+        "command": "filebay.removeRecent",
+        "title": "Remove from Recent",
+        "category": "Filebay",
+        "icon": "$(close)"
       }
     ],
     "keybindings": [
       {
         "command": "filebay.rename",
         "key": "f2",
-        "when": "focusedView == filebay.files && viewItem =~ /^disk-/"
+        "when": "focusedView == filebay.files && !inputFocus"
       },
       {
         "command": "filebay.delete",
         "key": "delete",
         "mac": "cmd+backspace",
-        "when": "focusedView == filebay.files && viewItem =~ /^disk-(file|dir|archive)/"
+        "when": "focusedView == filebay.files && !inputFocus"
       },
       {
         "command": "filebay.openToSide",
         "key": "ctrl+enter",
         "mac": "cmd+enter",
-        "when": "focusedView == filebay.files"
+        "when": "focusedView == filebay.files && !inputFocus"
       }
     ],
     "menus": {
@@ -358,6 +364,11 @@
       ],
       "view/item/context": [
         {
+          "command": "filebay.removeRecent",
+          "when": "view == filebay.files && viewItem == recent-archive",
+          "group": "inline@1"
+        },
+        {
           "command": "filebay.newFile",
           "when": "view == filebay.files && viewItem =~ /^disk-(dir|root)/",
           "group": "inline@1"
@@ -374,7 +385,7 @@
         },
         {
           "command": "filebay.revealInOS",
-          "when": "view == filebay.files && viewItem =~ /^disk-/ && !remoteName",
+          "when": "view == filebay.files && viewItem =~ /^(disk|recent)-/ && !remoteName",
           "group": "1_open@2"
         },
         {
@@ -394,7 +405,7 @@
         },
         {
           "command": "filebay.openArchiveAsFolder",
-          "when": "view == filebay.files && viewItem == disk-archive",
+          "when": "view == filebay.files && viewItem =~ /^(disk|recent)-archive$/",
           "group": "2_workspace@3"
         },
         {
@@ -409,7 +420,7 @@
         },
         {
           "command": "filebay.extractHere",
-          "when": "view == filebay.files && viewItem == disk-archive",
+          "when": "view == filebay.files && viewItem =~ /^(disk|recent)-archive$/",
           "group": "3_extract@1"
         },
         {
@@ -461,6 +472,11 @@
           "command": "filebay.peekHex",
           "when": "view == filebay.files && viewItem =~ /file|archive/",
           "group": "5_peek@1"
+        },
+        {
+          "command": "filebay.removeRecent",
+          "when": "view == filebay.files && viewItem == recent-archive",
+          "group": "7_modify@5"
         }
       ],
       "explorer/context": [
@@ -561,6 +577,10 @@
         },
         {
           "command": "filebay.unpin",
+          "when": "false"
+        },
+        {
+          "command": "filebay.removeRecent",
           "when": "false"
         }
       ]

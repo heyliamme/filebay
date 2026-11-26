@@ -18,7 +18,7 @@ Open the Explorer and expand **Files** (you can drag it to its own sidebar). It 
 - your home folder,
 - the workspace folders,
 - the drives (`/` on Linux and macOS, every drive letter on Windows),
-- the archives you opened recently.
+- the archives you opened recently (right-click one → **Remove from Recent** to drop it from the list; the file stays).
 
 Click a file to open it. Right-click for **Open to the Side**, **Reveal in File Manager**, **Open in Integrated Terminal**, **Copy Path**, **Add Folder to Workspace**, **Open Folder in New Window**, **New File…**, **New Folder…**, **Rename…**, **Delete** (moves to the trash), **Select for Compare** and **Compare with Selected**. <kbd>F2</kbd> renames, <kbd>Delete</kbd> deletes, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> opens to the side.
 

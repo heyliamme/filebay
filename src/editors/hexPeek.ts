@@ -1,8 +1,24 @@
+import { open } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import { describeUri, uriBaseName } from '../archives';
 import { hexDump, sniffType } from '../core';
 
 const SCHEME = 'filebay-hex';
+
+/** The first `n` bytes: only those are read from a local file, however big it is. */
+async function readHead(uri: vscode.Uri, n: number): Promise<Uint8Array> {
+  if (uri.scheme === 'file') {
+    const fh = await open(uri.fsPath, 'r');
+    try {
+      const buf = new Uint8Array(n);
+      const { bytesRead } = await fh.read(buf, 0, n, 0);
+      return buf.subarray(0, bytesRead);
+    } finally {
+      await fh.close();
+    }
+  }
+  return (await vscode.workspace.fs.readFile(uri)).subarray(0, n);
+}
 const LIMIT = 64 * 1024;
 
 /** "Peek as Hex": a read-only text document with the size, a type guess and the first 64 KB. */
@@ -18,8 +34,7 @@ export class HexPeek implements vscode.TextDocumentContentProvider {
   async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
     const target = vscode.Uri.parse(decodeURIComponent(uri.query), true);
     const stat = await vscode.workspace.fs.stat(target);
-    const all = await vscode.workspace.fs.readFile(target);
-    const head = all.subarray(0, LIMIT);
+    const head = await readHead(target, LIMIT);
     const lines = [
       `File: ${describeUri(target)}`,
       `Size: ${stat.size.toLocaleString()} bytes`,

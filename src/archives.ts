@@ -28,17 +28,49 @@ export function describeUri(uri: vscode.Uri): string {
 }
 
 const MB = 1024 * 1024;
+
+interface Opened {
+  archive: Archive;
+  source: Source;
+  refs: number;
+  dead: boolean;
+}
 const config = () => vscode.workspace.getConfiguration('filebay');
 
 /** Opens archives once and keeps the last few, keyed by file + modification time + size. */
 export class ArchiveService implements vscode.Disposable {
-  private readonly cache = new Lru<string, Promise<{ archive: Archive; source: Source }>>(8, (p) => void p.then((a) => a.source.close?.(), () => {}));
+  // A dropped archive closes its file only once nobody is using it (an extraction may be).
+  private readonly cache = new Lru<string, Promise<Opened>>(8, (p) =>
+    void p.then(
+      (o) => {
+        o.dead = true;
+        if (!o.refs) void o.source.close?.();
+      },
+      () => {},
+    ),
+  );
   private readonly changed = new vscode.EventEmitter<vscode.Uri>();
   /** Fires with the outer URI when an archive changed on disk and was dropped from the cache. */
   readonly onDidChangeArchive = this.changed.event;
   private readonly stamps = new Map<string, string>();
 
   async get(outer: vscode.Uri): Promise<Archive> {
+    return (await this.opened(outer)).archive;
+  }
+
+  /** Runs `fn` with the archive, keeping its file open until `fn` is done even if it's evicted meanwhile. */
+  async use<T>(outer: vscode.Uri, fn: (a: Archive) => Promise<T>): Promise<T> {
+    const o = await this.opened(outer);
+    o.refs++;
+    try {
+      return await fn(o.archive);
+    } finally {
+      o.refs--;
+      if (o.dead && !o.refs) void o.source.close?.();
+    }
+  }
+
+  private async opened(outer: vscode.Uri): Promise<Opened> {
     const stat = await vscode.workspace.fs.stat(outer);
     if (stat.type & vscode.FileType.Directory) throw new ArchiveError('isDir', `${describeUri(outer)} is a folder.`);
     const id = outer.toString();
@@ -55,17 +87,17 @@ export class ArchiveService implements vscode.Disposable {
       this.cache.set(key, entry);
       entry.catch(() => this.cache.delete(key));
     }
-    return (await entry).archive;
+    return entry;
   }
 
-  private async open(outer: vscode.Uri): Promise<{ archive: Archive; source: Source }> {
+  private async open(outer: vscode.Uri): Promise<Opened> {
     const source = outer.scheme === 'file' ? await fileSource(outer.fsPath) : bufferSource(await vscode.workspace.fs.readFile(outer));
     try {
       const archive = await openArchive(source, uriBaseName(outer), {
         cacheBytes: Math.max(0, config().get<number>('archive.cacheMB', 64)) * MB,
         maxEntryBytes: Math.max(1, config().get<number>('archive.maxEntryMB', 256)) * MB,
       });
-      return { archive, source };
+      return { archive, source, refs: 0, dead: false };
     } catch (err) {
       await source.close?.();
       throw err;

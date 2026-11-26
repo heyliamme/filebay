@@ -8,10 +8,16 @@ import { Sheet } from './csv';
 
 const utf8 = new TextDecoder('utf-8');
 
+const codePoint = (n: number) => (Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\ufffd');
+
+/** Excel's own limits: anything past them is a crafted file. */
+const MAX_COLS = 16384;
+const MAX_ROWS = 1048576;
+
 function unescapeXml(s: string): string {
   return s
     .replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e: string) =>
-      e[0] === '#' ? String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e],
+      e[0] === '#' ? codePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e],
     )
     .replace(/_x([0-9A-Fa-f]{4})_/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
 }
@@ -74,7 +80,13 @@ export interface Workbook {
   date1904: boolean;
 }
 
-export async function readXlsx(bytes: Uint8Array): Promise<Workbook> {
+export interface XlsxOptions {
+  /** Refuse a workbook part (a sheet, the shared strings) that decompresses to more than this. */
+  maxPartBytes?: number;
+}
+
+export async function readXlsx(bytes: Uint8Array, opts: XlsxOptions = {}): Promise<Workbook> {
+  const maxPart = opts.maxPartBytes ?? 256 * 1024 * 1024;
   const src = bufferSource(bytes);
   let index;
   try {
@@ -86,7 +98,8 @@ export async function readXlsx(bytes: Uint8Array): Promise<Workbook> {
     const e = index.get(path);
     if (!e) return undefined;
     if (e.encrypted) throw new ArchiveError('encrypted', 'This workbook is password-protected.');
-    return utf8.decode(await readZipEntry(src, e));
+    if (e.size > maxPart) throw new ArchiveError('tooLarge', `${path} in this workbook is ${Math.round(e.size / 1048576)} MB uncompressed, more than the limit.`);
+    return utf8.decode(await readZipEntry(src, e, maxPart));
   };
   if (index.get('EncryptionInfo')) throw new ArchiveError('encrypted', 'This workbook is password-protected.');
 
@@ -143,12 +156,14 @@ function readSheet(name: string, xml: string, shared: string[], dateStyles: Set<
   const data = /<sheetData\b[^>]*>([\s\S]*?)<\/sheetData>/.exec(xml)?.[1] ?? '';
   for (const rm of data.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const r = Number(attr(rm[1], 'r') ?? nextRow + 1) - 1;
+    if (!Number.isInteger(r) || r < 0 || r >= MAX_ROWS) continue;
     nextRow = r + 1;
     const row: (string | number | null)[] = [];
     let nextCol = 0;
     for (const cm of (rm[2] ?? '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const ref = attr(cm[1], 'r');
       const col = ref ? columnIndex(ref) : nextCol;
+      if (col < 0 || col >= MAX_COLS) continue;
       nextCol = col + 1;
       const t = attr(cm[1], 't') ?? 'n';
       const s = Number(attr(cm[1], 's') ?? -1);

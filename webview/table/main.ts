@@ -85,7 +85,8 @@ function recompute(): void {
 }
 
 function renderHead(): void {
-  head.replaceChildren(
+  head.replaceChildren();
+  head.append(
     h('div.cell.rownum', { style: `width:${NUM_W}px`, role: 'columnheader', 'aria-label': 'Row' }, '#'),
     ...sheet.columns.map((c, i) => {
       const sorted = state.sort?.col === i ? state.sort.dir : 0;
@@ -172,7 +173,8 @@ function renderRows(force = false): void {
     }
     frag.push(div);
   }
-  rowsLayer.replaceChildren(...frag);
+  rowsLayer.replaceChildren();
+  for (const f of frag) rowsLayer.append(f);
   status.textContent = statusText();
 }
 
@@ -202,10 +204,18 @@ function moveSel(dr: number, dc: number): void {
   renderRows(true);
 }
 
+/** More columns than this aren't drawn (every visible row draws every column). */
+const MAX_COLUMNS = 500;
+
 function render(m: TableMsg): void {
   msg = m;
   if (state.sheet >= m.sheets.length) state.sheet = 0;
   sheet = m.sheets[state.sheet];
+  if (sheet.columns.length > MAX_COLUMNS) {
+    m = { ...m, warnings: [...m.warnings, `Only the first ${MAX_COLUMNS} of ${sheet.columns.length.toLocaleString()} columns are shown.`] };
+    msg = m;
+    sheet = { ...sheet, columns: sheet.columns.slice(0, MAX_COLUMNS) };
+  }
   widths = measure(sheet);
   if (state.sort && state.sort.col >= sheet.columns.length) state.sort = undefined;
   recompute();
