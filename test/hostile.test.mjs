@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { core } from './helpers.mjs';
+import { core, makeZip } from './helpers.mjs';
 
 /** One tar header block (ustar) for `name` with `size` bytes of `type`, checksum filled in. */
 function header(name, size, type = '0') {
@@ -68,21 +68,10 @@ test('tar entries stream out in one pass', async () => {
 });
 
 /** A minimal .xlsx with one sheet whose XML is `sheet`. */
-async function xlsxWith(sheet) {
-  const { execFileSync } = await import('node:child_process');
-  const { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const path = await import('node:path');
-  const d = mkdtempSync(path.join(tmpdir(), 'fb-xlsx-'));
-  try {
-    mkdirSync(path.join(d, 'xl', '_rels'), { recursive: true });
-    mkdirSync(path.join(d, 'xl', 'worksheets'), { recursive: true });
-    writeFileSync(path.join(d, 'xl', 'workbook.xml'), '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>');
-    writeFileSync(path.join(d, 'xl', '_rels', 'workbook.xml.rels'), '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>');
-    writeFileSync(path.join(d, 'xl', 'worksheets', 'sheet1.xml'), sheet);
-    execFileSync('zip', ['-q', '-r', '-9', 'out.xlsx', 'xl'], { cwd: d });
-    return new Uint8Array(readFileSync(path.join(d, 'out.xlsx')));
-  } finally {
-    rmSync(d, { recursive: true, force: true });
-  }
+function xlsxWith(sheet) {
+  return makeZip({
+    'xl/workbook.xml': '<workbook><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml': sheet,
+  });
 }
