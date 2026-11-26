@@ -1,0 +1,40 @@
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  overflow: hidden;
+}
+#app { height: 100%; display: flex; flex-direction: column; }
+button {
+  font: inherit; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground);
+  border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; padding: 3px 9px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+}
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button.primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+button.primary:hover { background: var(--vscode-button-hoverBackground); }
+button.icon { background: transparent; border-color: transparent; padding: 3px 4px; color: var(--vscode-icon-foreground); }
+button.icon:hover { background: var(--vscode-toolbar-hoverBackground); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+input[type=text], input[type=search], input[type=number] {
+  font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent); border-radius: 2px; padding: 3px 6px; min-width: 0;
+}
+input::placeholder { color: var(--vscode-input-placeholderForeground); }
+.toolbar {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--vscode-editorGroup-border, var(--vscode-panel-border));
+  background: var(--vscode-editor-background);
+}
+.toolbar .spacer { flex: 1; }
+.muted { color: var(--vscode-descriptionForeground); }
+.message { padding: 24px; max-width: 640px; line-height: 1.5; }
+.message h2 { font-size: 1.15em; margin: 0 0 8px; font-weight: 600; }
+.error { color: var(--vscode-errorForeground); }
+.codicon { font-size: 16px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2430"/><stop offset="1" stop-color="#11151c"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc35a"/><stop offset="1" stop-color="#f08a24"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <!-- back of the folder -->
+  <path d="M44 84a14 14 0 0 1 14-14h44l16 16h80a14 14 0 0 1 14 14v94a14 14 0 0 1-14 14H58a14 14 0 0 1-14-14z" fill="#c96a14"/>
+  <!-- a sheet sticking out: a table -->
+  <rect x="76" y="66" width="104" height="92" rx="8" fill="#eef3f8"/>
+  <path d="M76 90h104M76 112h104M76 134h104M110 66v92M146 66v92" stroke="#9fb1c5" stroke-width="4"/>
+  <!-- front of the folder -->
+  <path d="M40 116a14 14 0 0 1 14-14h148a14 14 0 0 1 14 14l-6 78a14 14 0 0 1-14 13H60a14 14 0 0 1-14-13z" fill="url(#fold)"/>
+  <!-- zipper down the middle of the front -->
+  <g fill="#7a3d06">
+    <rect x="120" y="104" width="16" height="8" rx="2"/>
+    <rect x="120" y="118" width="16" height="8" rx="2"/>
+    <rect x="120" y="132" width="16" height="8" rx="2"/>
+    <rect x="120" y="146" width="16" height="8" rx="2"/>
+  </g>
+  <rect x="114" y="160" width="28" height="34" rx="8" fill="#5a2b02"/>
+  <circle cx="128" cy="183" r="5" fill="url(#fold)"/>
+</svg>

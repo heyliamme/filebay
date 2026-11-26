@@ -18,7 +18,7 @@ export interface DelimitedResult {
 const strict = new TextDecoder('utf-8', { fatal: true });
 
 /** Reads a CSV/TSV file's bytes: encoding (BOM, UTF-8, else Windows-1252), delimiter and header detected. */
-export function parseDelimited(bytes: Uint8Array, name: string, encoding?: string): DelimitedResult {
+export function parseDelimited(bytes: Uint8Array, name: string, encoding?: string, header: boolean | 'auto' = 'auto'): DelimitedResult {
   let text: string;
   let enc = 'UTF-8';
   const warnings: string[] = [];
@@ -39,7 +39,7 @@ export function parseDelimited(bytes: Uint8Array, name: string, encoding?: strin
     }
   }
   const hint: Delimiter | undefined = /\.tsv$/i.test(name) ? '\t' : /\.csv$/i.test(name) ? ',' : undefined;
-  const t = parseTable(text, { delimiter: 'auto', hint, header: 'auto' });
+  const t = parseTable(text, { delimiter: 'auto', hint, header });
   return {
     sheet: { name, columns: t.columns, rows: t.rows },
     delimiter: t.delimiter,

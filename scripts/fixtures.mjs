@@ -109,6 +109,24 @@ try {
   writeFileSync(path.join(tmp, 'secret.txt'), 'secret\n');
   rmSync(path.join(out, 'encrypted.zip'), { force: true });
   execFileSync('zip', ['-q', '-P', 'pw', '-X', path.join(out, 'encrypted.zip'), 'secret.txt'], { cwd: tmp });
+  // A two-page PDF with headings (for the outline), printed by headless Chrome when it's there.
+  const chrome = ['google-chrome', 'chromium', 'chromium-browser'].find((c) => {
+    try {
+      execFileSync('which', [c], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (chrome) {
+    const html = path.join(tmp, 'doc.html');
+    writeFileSync(
+      html,
+      '<html><body style="font:16px sans-serif"><h1>Quarterly report</h1><p>Revenue grew in every region. The searchable word is <b>pineapple</b>.</p>' +
+        '<h2 style="break-before:page">Appendix</h2><p>Second page text.</p></body></html>',
+    );
+    execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--generate-pdf-document-outline', `--print-to-pdf=${path.join(out, 'doc.pdf')}`, `file://${html}`], { stdio: 'ignore' });
+  } else console.log('Chrome not found: skipping doc.pdf');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

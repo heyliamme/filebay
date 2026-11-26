@@ -1,5 +1,5 @@
 import * as esbuild from 'esbuild';
-import { copyFileSync, mkdirSync, rmSync } from 'fs';
+import { copyFileSync, cpSync, mkdirSync, rmSync } from 'fs';
 
 const watch = process.argv.includes('--watch');
 const prod = process.argv.includes('--prod');
@@ -22,6 +22,10 @@ const copyAssets = () => {
   for (const v of ['archive', 'table', 'pdf']) copyFileSync(`webview/${v}/style.css`, `dist/${v}.css`);
   copyFileSync('webview/shared/base.css', 'dist/base.css');
   copyFileSync('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'dist/pdf.worker.min.mjs');
+  // What pdf.js loads on demand: CJK character maps, the 14 standard fonts, image decoders.
+  for (const d of ['cmaps', 'standard_fonts']) cpSync(`node_modules/pdfjs-dist/${d}`, `dist/pdfjs/${d}`, { recursive: true });
+  mkdirSync('dist/pdfjs/wasm', { recursive: true });
+  for (const f of ['openjpeg.wasm', 'openjpeg_nowasm_fallback.js', 'jbig2.wasm', 'jbig2_nowasm_fallback.js', 'qcms_bg.wasm', 'LICENSE_JBIG2', 'LICENSE_OPENJPEG', 'LICENSE_QCMS', 'LICENSE_PDFJS_JBIG2', 'LICENSE_PDFJS_OPENJPEG', 'LICENSE_PDFJS_QCMS']) copyFileSync(`node_modules/pdfjs-dist/wasm/${f}`, `dist/pdfjs/wasm/${f}`);
 };
 if (watch) {
   for (const b of builds) (await esbuild.context(b)).watch();

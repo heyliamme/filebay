@@ -5,3 +5,4 @@ export * from './extract';
 export * from './lru';
 export * from './csv';
 export * from './xlsx';
+export * from './hex';
