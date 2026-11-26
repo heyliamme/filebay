@@ -18,7 +18,7 @@ The workflow refuses to publish if the tag and `package.json` disagree.
 
 ## One-time setup
 
-0. **Public repository.** Create `heyliamme/terraform-plan-viewer` as a **public** repository and push `main`.
+0. **Public repository.** Create `heyliamme/filebay` as a **public** repository and push `main`.
    The store pages load README images from it, and CI and the release workflow run there.
    Then Settings → Code security → enable **Private vulnerability reporting** (SECURITY.md and
    the issue templates link to its form).
@@ -63,17 +63,17 @@ If one store published and the other failed, re-run the workflow: both publish s
 ## Publishing by hand
 
 First check that the repository is public and `main` is pushed: the store page's images
-and links point at it (`curl -sI https://github.com/heyliamme/terraform-plan-viewer` must
+and links point at it (`curl -sI https://github.com/heyliamme/filebay` must
 answer 200). Always package again right before publishing, from the final tree: a `.vsix`
 left in the folder may be an older build with the same version number, and a store
 refuses a version once it has been published.
 
 ```bash
 npm ci && npm test
-rm -f terraform-plan-viewer-*.vsix
-npm run package                                   # terraform-plan-viewer-<version>.vsix
-npx vsce publish --packagePath terraform-plan-viewer-<version>.vsix -p "$VSCE_PAT"
-npx ovsx publish terraform-plan-viewer-<version>.vsix -p "$OVSX_PAT"
+rm -f filebay-*.vsix
+npm run package                                   # filebay-<version>.vsix
+npx vsce publish --packagePath filebay-<version>.vsix -p "$VSCE_PAT"
+npx ovsx publish filebay-<version>.vsix -p "$OVSX_PAT"
 ```
 
 ## Notes
@@ -82,6 +82,3 @@ npx ovsx publish terraform-plan-viewer-<version>.vsix -p "$OVSX_PAT"
   repository must be public.
 - The publisher ID (`heyliam`) is part of the extension's identity. Changing it means a
   new extension listing, so it never changes.
-- The name says "Terraform" because that is what people search for; the README and the
-  notices say the extension is not affiliated with HashiCorp or the OpenTofu project, and
-  neither logo is used.
