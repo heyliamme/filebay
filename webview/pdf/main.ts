@@ -27,6 +27,7 @@ let findInfo: HTMLSpanElement;
 let side: HTMLDivElement;
 let observer: IntersectionObserver | undefined;
 let resizer: ResizeObserver | undefined;
+let loading: { destroy(): Promise<void> } | undefined;
 let pageTexts: string[] | undefined;
 let matches: number[] = [];
 let matchAt = -1;
@@ -281,10 +282,10 @@ async function open(name: string, data: Uint8Array, worker: string, password?: s
     input.focus();
   };
   try {
-    const previous = pdf;
     pdf = await task.promise;
     // A reload (the file changed on disk) replaces the document: free the old one.
-    void previous?.destroy();
+    void loading?.destroy();
+    loading = task;
   } catch (err) {
     showMessage(app, `Couldn't open ${name}`, (err as Error).message, [h('button', { onclick: () => send({ type: 'openExternal' }) }, 'Open in the default app')]);
     return;
