@@ -78,6 +78,12 @@ const quickOpen = async (name) => {
   await vs.key('Enter');
   await waitFor(async () => !(await vs.quickInputVisible()), { what: 'quick open to close' });
 };
+const shot = async (name) => {
+  // Move the mouse off the tree so no tooltip ends up in the picture.
+  await vs.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1200, y: 900 });
+  await sleep(600);
+  await vs.screenshot(path.join(out, `${name}.png`));
+};
 const inWebview = async (pred, expr) => vs.eval(expr, await vs.webview(pred));
 
 try {
@@ -138,7 +144,7 @@ try {
     await waitFor(async () => (await treeRows()).some((r) => /inner\.txt/.test(r)), { what: 'inner.txt' });
     await clickTreeRow('inner.txt');
     await waitFor(async () => (await editorText()).includes('from the inner zip'), { what: 'nested file text' });
-    if (shotsFor) await vs.screenshot(path.join(out, 'files.png'));
+    if (shotsFor) await shot('files');
   });
 
   await check('a .tar.gz expands too', async () => {
@@ -159,8 +165,10 @@ try {
     await waitFor(() => existsSync(path.join(target, 'src', 'app', 'main.ts')), { what: 'extracted files' });
     if (readFileSync(path.join(target, 'readme.txt'), 'utf8') !== 'hello from the zip\n') throw new Error('wrong content');
     if (shotsFor) {
+      await sleep(1500);
+      await vs.clearNotifications();
       await sleep(300);
-      await vs.screenshot(path.join(out, 'archive.png'));
+      await shot('archive');
     }
   });
 
@@ -185,7 +193,7 @@ try {
     if (t !== 'People|Second') throw new Error(t);
     const row = await vs.eval(`[...document.querySelectorAll('.row')][1].textContent`, ctx);
     if (!row.includes('1990-03-01')) throw new Error(row);
-    if (shotsFor) await vs.screenshot(path.join(out, 'table.png'));
+    if (shotsFor) await shot('table');
   });
 
   await check('a PDF renders, with page count and find', async () => {
@@ -195,8 +203,8 @@ try {
     if (!/of 2/.test(of)) throw new Error(of);
     await waitFor(() => vs.eval(`document.querySelectorAll('.textLayer span').length > 0`, ctx), { what: 'text layer' });
     await vs.eval(`(() => { const i = document.querySelector('input.find'); i.value = 'appendix'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`, ctx);
-    await waitFor(() => vs.eval(`/Page 2/.test(document.querySelector('.findinfo').textContent)`, ctx), { what: 'find result' });
-    if (shotsFor) await vs.screenshot(path.join(out, 'pdf.png'));
+    await waitFor(() => vs.eval(`/page 2/.test(document.querySelector('.findinfo').textContent)`, ctx), { what: 'find result' });
+    if (shotsFor) await shot('pdf');
   });
 
   await check('Peek as Hex shows the type and bytes', async () => {

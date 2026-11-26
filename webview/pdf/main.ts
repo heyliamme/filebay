@@ -218,7 +218,7 @@ async function runFind(query: string, dir: 1 | -1): Promise<void> {
   const cur = state.page - 1;
   if (matchAt < 0) matchAt = dir === 1 ? Math.max(0, matches.findIndex((m) => m >= cur)) : (() => { const k = [...matches].reverse().findIndex((m) => m <= cur); return k < 0 ? matches.length - 1 : matches.length - 1 - k; })();
   else matchAt = (matchAt + dir + matches.length) % matches.length;
-  findInfo.textContent = `Page ${matches[matchAt] + 1} · ${matchAt + 1} of ${matches.length} pages`;
+  findInfo.textContent = `On page ${matches[matchAt] + 1} (${matchAt + 1} of ${matches.length} ${matches.length === 1 ? 'page' : 'pages'})`;
   goTo(matches[matchAt] + 1);
   pages.forEach((_, i) => highlightPage(i));
 }

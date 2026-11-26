@@ -22,7 +22,8 @@ function crumbs(m: Msg): HTMLElement {
 
 function rowFor(e: ListingEntry, i: number): HTMLElement {
   const open = (side = false) => (e.isDir ? send({ type: 'cd', dir: e.path }) : send({ type: 'open', path: e.path, side }));
-  const ratio = e.size ? Math.round((1 - e.packed / e.size) * 100) : 0;
+  // Tiny files often grow when compressed: show nothing rather than a negative saving.
+  const ratio = e.size && e.packed < e.size ? Math.round((1 - e.packed / e.size) * 100) : 0;
   const tr = h(
     'tr',
     {
@@ -37,7 +38,7 @@ function rowFor(e: ListingEntry, i: number): HTMLElement {
     },
     h('td.name', {}, icon(e.isDir ? 'folder' : e.isArchive ? 'file-zip' : 'file'), h('span', { text: e.name }), e.note ? h('span.badge', { text: e.note }) : undefined),
     h('td.num', { text: e.isDir ? '' : formatBytes(e.size) }),
-    h('td.num.muted', { text: e.isDir || !e.size ? '' : `${ratio}%`, title: e.isDir ? undefined : `${formatBytes(e.packed)} stored` }),
+    h('td.num.muted', { text: e.isDir || !ratio ? '' : `${ratio}%`, title: e.isDir ? undefined : `${formatBytes(e.packed)} stored` }),
     h('td.muted', { text: formatDate(e.mtime) }),
     h(
       'td.actions',

@@ -58,9 +58,12 @@ export async function readZipIndex(src: Source): Promise<ArchiveIndex> {
   const cv = view(cd);
   const list: ArchiveEntry[] = [];
   let p = 0;
-  for (let n = 0; n < total || (total === 0xffff && p + 46 <= cd.length); n++) {
-    if (p + 46 > cd.length || cv.getUint32(p, true) !== SIG_CEN) {
-      if (n >= total) break;
+  if (total > 0 && cd.length < 46) throw new ArchiveError('corrupt', 'The zip directory is missing.');
+  // Walk the whole directory by its size: zips with more than 65,535 entries and no ZIP64
+  // record store the count modulo 65,536 (or 0xffff), so the count can't be trusted.
+  for (let n = 0; p + 46 <= cd.length; n++) {
+    if (cv.getUint32(p, true) !== SIG_CEN) {
+      if (n >= total || total === 0xffff) break;
       throw new ArchiveError('corrupt', `The zip directory is damaged at entry ${n + 1}.`);
     }
     const madeBy = cv.getUint16(p + 4, true) >> 8;

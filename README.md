@@ -2,7 +2,7 @@
 
 **Browse your whole disk from the VS Code sidebar, open zip and tar.gz files like folders, and preview CSV, Excel and PDF files without leaving the editor.**
 
-<!-- screenshots -->
+![The Files view with a zip inside a zip expanded, and a file from it open in the editor](images/files-dark.png)
 
 VS Code only shows the folders in your workspace, and clicking a `.zip`, `.pdf` or `.xlsx` gets you "The file is not displayed in the text editor because it is either binary…". Filebay fixes both:
 
@@ -28,6 +28,8 @@ On Remote - SSH, WSL and Dev Containers the view browses the remote machine.
 
 ## Archives
 
+![The archive viewer listing a zip, with Extract All, Open as Folder and Reveal in Files](images/archive-dark.png)
+
 Filebay reads:
 
 | Format | Extensions |
@@ -52,6 +54,8 @@ Extraction never writes outside the folder you chose: entries named `../somethin
 
 ## Tables: CSV, TSV and Excel
 
+![An Excel workbook open as a table, with a tab per sheet](images/table-light.png)
+
 `.xlsx` and `.xlsm` workbooks open as a table straight away, one tab per sheet. CSV and TSV files keep opening as text, because you might want to edit them; click **Open as Table** in the editor title bar (or right-click the file) to see the table. To always open them as a table, turn on `filebay.csv.openAsTableByDefault`.
 
 In the table:
@@ -66,6 +70,8 @@ CSV files are read with their encoding (UTF-8, UTF-16 with a byte order mark, or
 Excel cells show their values: text, numbers, booleans, errors, and dates as `2024-05-17`. Formulas show their last calculated result. Formatting, merged cells, charts and hidden sheets are not shown. Old `.xls` files and password-protected workbooks aren't supported.
 
 ## PDF
+
+![A PDF with a search match highlighted](images/pdf-dark.png)
 
 PDFs open in a viewer with page navigation, zoom (**Fit Width**, **Fit Page**, <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>-</kbd>), the document outline, text selection and **Find in document**. Password-protected PDFs ask for the password.
 

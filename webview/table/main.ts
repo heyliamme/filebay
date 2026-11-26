@@ -30,12 +30,27 @@ let filterTimer: number | undefined;
 
 const cellText = (v: string | number | null | undefined) => (v === null || v === undefined ? '' : String(v));
 
+let ctx2d: CanvasRenderingContext2D | null = null;
+/** Text width in the grid's font (the editor font), measured rather than guessed. */
+function textWidth(t: string, bold = false): number {
+  if (!ctx2d) ctx2d = document.createElement('canvas').getContext('2d');
+  const cs = getComputedStyle(document.body);
+  const family = cs.getPropertyValue('--vscode-editor-font-family') || 'monospace';
+  const size = cs.getPropertyValue('--vscode-editor-font-size') || '13px';
+  if (!ctx2d) return t.length * 8;
+  ctx2d.font = `${bold ? '600 ' : ''}${size.trim()} ${family}`;
+  return ctx2d.measureText(t).width;
+}
+
 function measure(s: TableSheet): number[] {
   const sample = s.rows.slice(0, 300);
   return s.columns.map((c, i) => {
-    let len = c.length;
-    for (const r of sample) len = Math.max(len, Math.min(60, cellText(r[i]).length));
-    return Math.max(56, Math.min(420, len * 7.4 + 22));
+    let w = textWidth(c, true) + 14; // room for the sort arrow
+    for (const r of sample) {
+      const t = cellText(r[i]);
+      if (t) w = Math.max(w, textWidth(t.length > 80 ? t.slice(0, 80) : t));
+    }
+    return Math.ceil(Math.max(48, Math.min(480, w + 20)));
   });
 }
 
