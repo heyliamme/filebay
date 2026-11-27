@@ -169,6 +169,34 @@ try {
     if (!existsSync(path.join(ws, 'reports'))) throw new Error('reports was deleted');
   });
 
+  await check('Go to Path (Ctrl+L) takes a pasted file path, and completes folders as you type', async () => {
+    await clickTreeRow('demo');
+    await sleep(300);
+    await vs.key('l', { ctrl: true });
+    await waitFor(() => vs.quickInputVisible(), { what: 'Go to Path' });
+    await vs.key('a', { ctrl: true });
+    // Pasted with quotes, the way "Copy as path" gives it.
+    await vs.type(`"${path.join(ws, 'reports', 'people.csv')}"`);
+    await sleep(600);
+    await vs.key('Enter');
+    await waitFor(async () => (await tabs()).some((t) => t.startsWith('people.csv')), { what: 'people.csv tab' });
+    await waitFor(() => vs.eval(`!!document.querySelector('.pane:has(> .pane-header[aria-label*="Files"]) .monaco-list-row.selected')?.textContent.includes('people.csv')`), { what: 'people.csv selected in Files view' });
+    await vs.closeTab('people.csv');
+
+    await vs.command('Explorer: Focus on Files View');
+    await vs.key('l', { ctrl: true });
+    await waitFor(() => vs.quickInputVisible(), { what: 'Go to Path again' });
+    await vs.key('a', { ctrl: true });
+    await vs.type(ws + '/dow');
+    await vs.pickQuickItem('downloads');
+    await waitFor(async () => (await vs.quickInputValue()).endsWith('/downloads/'), { what: 'downloads/ in the box' });
+    await waitFor(() => vs.eval(`[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].some((r) => r.textContent.includes('bundle.zip'))`), { what: 'bundle.zip offered' });
+    if (shotsFor) await shot('gotopath');
+    await vs.key('Enter');
+    await waitFor(async () => !(await vs.quickInputVisible()), { what: 'Go to Path to close' });
+    await waitFor(() => vs.eval(`!!document.querySelector('.pane:has(> .pane-header[aria-label*="Files"]) .monaco-list-row.selected')?.textContent.includes('downloads')`), { what: 'downloads selected' });
+  });
+
   await check('Extract Here unpacks next to the archive', async () => {
     await quickOpen('project.zip');
     await vs.webview(`document.body.textContent.includes('readme.txt')`);
@@ -233,7 +261,7 @@ try {
   chmodSync(path.join(ws, 'locked'), 0o755);
   if (shotsFor) {
     mkdirSync(shotsFor, { recursive: true });
-    for (const f of ['files', 'archive', 'table', 'pdf']) if (existsSync(path.join(out, `${f}.png`))) copyFileSync(path.join(out, `${f}.png`), path.join(shotsFor, `${f}-${process.env.E2E_THEME === 'light' ? 'light' : 'dark'}.png`));
+    for (const f of ['files', 'archive', 'table', 'pdf', 'gotopath']) if (existsSync(path.join(out, `${f}.png`))) copyFileSync(path.join(out, `${f}.png`), path.join(shotsFor, `${f}-${process.env.E2E_THEME === 'light' ? 'light' : 'dark'}.png`));
   }
 }
 

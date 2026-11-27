@@ -22,7 +22,7 @@ Open the Explorer and expand **Files** (you can drag it to its own sidebar). It 
 
 Click a file to open it. Right-click for **Open to the Side**, **Reveal in File Manager**, **Open in Integrated Terminal**, **Copy Path**, **Add Folder to Workspace**, **Open Folder in New Window**, **New File…**, **New Folder…**, **Rename…**, **Delete** (moves to the trash), **Select for Compare** and **Compare with Selected**. <kbd>F2</kbd> renames, <kbd>Delete</kbd> deletes, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> opens to the side.
 
-The title bar has **Go to Folder…** (type a path, with completion; `~` is your home folder), **Toggle Hidden Files**, **Refresh** and **Collapse All**. Expanded folders refresh by themselves when files appear or disappear.
+The title bar has **Go to Path…** (<kbd>Ctrl</kbd>+<kbd>L</kbd> in the view: type or paste a path to a folder or a file, with completion; `~` is your home folder, and quotes or `file://` are fine), **Toggle Hidden Files**, **Refresh** and **Collapse All**. Expanded folders refresh by themselves when files appear or disappear.
 
 On Remote - SSH, WSL and Dev Containers the view browses the remote machine.
 
@@ -94,7 +94,7 @@ Right-click any file → **Peek as Hex** shows its size, a guess at its type fro
 
 ## Commands
 
-All under **Filebay** in the Command Palette: **Go to Folder…**, **Toggle Hidden Files**, **Refresh**, **Collapse All**, **Pin Folder**, **Reveal in Files View**, **Extract Here**, **Extract To…**, **Open Archive as Workspace Folder**, **Open as Table**, **Peek as Hex**.
+All under **Filebay** in the Command Palette: **Go to Path…**, **Toggle Hidden Files**, **Refresh**, **Collapse All**, **Pin Folder**, **Reveal in Files View**, **Extract Here**, **Extract To…**, **Open Archive as Workspace Folder**, **Open as Table**, **Peek as Hex**.
 
 ## Privacy
 

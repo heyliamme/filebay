@@ -1,7 +1,7 @@
 import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { ArchiveService, archiveUri, describeUri, parseArchiveUri, uriBaseName } from '../archives';
-import { ARCHIVE_SCHEME, hasArchiveExtension } from '../core';
+import { ARCHIVE_SCHEME, cleanTypedPath, hasArchiveExtension, splitTypedPath } from '../core';
 import { extractHere, extractSourceOf, extractTo } from '../extract';
 import { FileNode, FilesTree } from './tree';
 
@@ -76,7 +76,7 @@ export function registerFileCommands(ctx: vscode.ExtensionContext, tree: FilesTr
     if (uri) return vscode.commands.executeCommand('vscode.open', uri, { viewColumn: vscode.ViewColumn.Beside, preview: false });
   });
 
-  reg('filebay.goToFolder', () => goToFolder(tree));
+  reg('filebay.goToFolder', () => goToPath(tree));
 
   reg('filebay.pin', async (arg) => {
     const uri = targetOf(arg);
@@ -220,57 +220,75 @@ export function registerFileCommands(ctx: vscode.ExtensionContext, tree: FilesTr
 }
 
 /** Type a path; Tab-like completion lists the subfolders of what's typed so far. */
-async function goToFolder(tree: FilesTree): Promise<void> {
-  const qp = vscode.window.createQuickPick<vscode.QuickPickItem & { uri?: vscode.Uri }>();
-  qp.placeholder = isWin ? 'C:\\Users\\you\\Downloads' : '~/Downloads';
-  qp.title = 'Go to Folder';
+type PathItem = vscode.QuickPickItem & { uri?: vscode.Uri; isDir?: boolean; here?: boolean };
+
+/** Go to Path: type or paste a path to a folder or a file, with completion as you type. */
+async function goToPath(tree: FilesTree): Promise<void> {
+  const qp = vscode.window.createQuickPick<PathItem>();
+  qp.title = 'Go to Path';
+  qp.placeholder = 'Type or paste a path to a folder or file';
+  qp.ignoreFocusOut = false;
   const home = os.homedir();
-  const expand = (v: string) => (v.startsWith('~') ? home + v.slice(1) : v);
+  const sep = isWin ? '\\' : '/';
+  const shown = (fsPath: string) => (!isWin && (fsPath === home || fsPath.startsWith(home + '/')) ? '~' + fsPath.slice(home.length) : fsPath);
   let seq = 0;
   const update = async (value: string) => {
     const my = ++seq;
-    const full = expand(value || (isWin ? 'C:\\' : '/'));
-    const sepAt = Math.max(full.lastIndexOf('/'), full.lastIndexOf('\\'));
-    const dir = sepAt >= 0 ? full.slice(0, sepAt + 1) : full;
-    const prefix = sepAt >= 0 ? full.slice(sepAt + 1).toLowerCase() : '';
-    const items: (vscode.QuickPickItem & { uri?: vscode.Uri })[] = [];
+    const full = cleanTypedPath(value, home, isWin) || (isWin ? 'C:\\' : '/');
+    const { dir, prefix } = splitTypedPath(full);
+    const wanted = prefix.toLowerCase();
+    const items: PathItem[] = [];
     try {
       const dirUri = vscode.Uri.file(dir);
       const entries = await vscode.workspace.fs.readDirectory(dirUri);
+      const showHidden = vscode.workspace.getConfiguration('filebay').get<boolean>('files.showHidden', false);
       for (const [name, type] of entries) {
-        if (prefix && !name.toLowerCase().startsWith(prefix)) continue;
-        if (!prefix && name.startsWith('.')) continue;
+        if (wanted ? !name.toLowerCase().startsWith(wanted) : name.startsWith('.') && !showHidden) continue;
         const isDir = (type & vscode.FileType.Directory) !== 0;
-        if (!isDir && !hasArchiveExtension(name)) continue;
-        items.push({ label: `$(${isDir ? 'folder' : 'file-zip'}) ${name}`, description: undefined, uri: vscode.Uri.joinPath(dirUri, name), alwaysShow: true });
+        const icon = isDir ? 'folder' : hasArchiveExtension(name) ? 'file-zip' : 'file';
+        items.push({ label: `$(${icon}) ${name}`, uri: vscode.Uri.joinPath(dirUri, name), isDir, alwaysShow: true });
       }
     } catch {
       // Not a folder (yet): offer nothing.
     }
     if (my !== seq) return;
-    items.sort((a, b) => a.label.localeCompare(b.label));
-    qp.items = [{ label: `$(arrow-right) ${full}`, description: 'Go here', uri: vscode.Uri.file(full), alwaysShow: true }, ...items.slice(0, 200)];
+    items.sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }));
+    qp.items = [{ label: `$(arrow-right) ${full}`, description: 'Go here', uri: vscode.Uri.file(full), here: true, alwaysShow: true }, ...items.slice(0, 300)];
   };
   qp.onDidChangeValue((v) => void update(v));
   qp.onDidAccept(async () => {
-    const pick = qp.selectedItems[0];
-    const sep = isWin ? '\\' : '/';
-    if (pick?.uri && pick.description !== 'Go here') {
-      // Drill down: put the folder in the box and keep going.
-      qp.value = (pick.uri.fsPath.startsWith(home) && !isWin ? '~' + pick.uri.fsPath.slice(home.length) : pick.uri.fsPath) + sep;
+    const pick = qp.activeItems[0] ?? qp.selectedItems[0];
+    if (pick?.uri && !pick.here && pick.isDir) {
+      // A folder from the list: put it in the box and keep going.
+      qp.value = shown(pick.uri.fsPath) + sep;
       return;
     }
-    const target = pick?.uri ?? vscode.Uri.file(expand(qp.value));
+    const typed = cleanTypedPath(qp.value, home, isWin);
+    const target = pick?.uri ?? (typed ? vscode.Uri.file(typed) : undefined);
+    if (!target) return;
     qp.hide();
-    const st = await vscode.workspace.fs.stat(target).then((s) => s, () => undefined);
-    if (!st) return void vscode.window.showWarningMessage(`${target.fsPath} doesn't exist.`);
-    await vscode.commands.executeCommand('filebay.files.focus');
-    if (!(st.type & vscode.FileType.Directory) && !hasArchiveExtension(target.path)) await vscode.commands.executeCommand('vscode.open', target);
-    if (!(await tree.reveal(target))) void vscode.window.showInformationMessage(`${target.fsPath} isn't under any of the Files view's roots.`);
+    await goTo(tree, target);
   });
   qp.onDidHide(() => qp.dispose());
   qp.value = isWin ? home + '\\' : '~/';
   qp.show();
   await update(qp.value);
+}
+
+async function goTo(tree: FilesTree, target: vscode.Uri): Promise<void> {
+  const st = await vscode.workspace.fs.stat(target).then((s) => s, () => undefined);
+  if (!st) return void vscode.window.showWarningMessage(`${target.fsPath} doesn't exist.`);
+  const isDir = (st.type & vscode.FileType.Directory) !== 0;
+  // A plain file opens; an archive, like a folder, opens in the Files view.
+  if (!isDir && !hasArchiveExtension(target.path)) await vscode.commands.executeCommand('vscode.open', target, { preview: false });
+  await vscode.commands.executeCommand('filebay.files.focus');
+  if (await tree.reveal(target)) return;
+  // Outside every root the view shows (a setting can hide home and drives): offer to pin it.
+  const folder = isDir ? target : vscode.Uri.joinPath(target, '..');
+  const pin = await vscode.window.showInformationMessage(`${target.fsPath} isn't under any folder the Files view shows.`, 'Pin Folder');
+  if (pin) {
+    await vscode.commands.executeCommand('filebay.pin', folder);
+    await tree.reveal(target);
+  }
 }
 

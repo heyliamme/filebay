@@ -2,7 +2,7 @@
   "name": "filebay",
   "displayName": "Filebay — Browse Disk, Zip Archives & Preview CSV, Excel, PDF",
   "description": "Browse your whole disk from the sidebar, open zip, jar, apk and tar.gz files like folders, read files inside archives in the normal editor, and preview CSV, Excel and PDF without leaving VS Code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "heyliam",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -193,7 +193,7 @@
       },
       {
         "command": "filebay.goToFolder",
-        "title": "Go to Folder…",
+        "title": "Go to Path…",
         "category": "Filebay",
         "icon": "$(go-to-file)"
       },
@@ -324,6 +324,12 @@
       {
         "command": "filebay.rename",
         "key": "f2",
+        "when": "focusedView == filebay.files && !inputFocus"
+      },
+      {
+        "command": "filebay.goToFolder",
+        "key": "ctrl+l",
+        "mac": "cmd+l",
         "when": "focusedView == filebay.files && !inputFocus"
       },
       {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- **Go to Path…** (was Go to Folder…) takes a path to a file as well as a folder: type or paste it, with or without quotes, as `~/…` or a `file://` link. Files show in the completion list next to folders, and picking one opens it and selects it in the Files view. <kbd>Ctrl</kbd>+<kbd>L</kbd> opens it when the Files view has focus.
+- A path outside every folder the Files view shows offers to pin its folder.
+
 ## 0.1.0
 
 First release.
